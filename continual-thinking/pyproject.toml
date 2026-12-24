@@ -1,0 +1,24 @@
+[project]
+name = "altrux"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "altrup", email = "51763643+altrup@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "torch>=2.16.0",
+]
+
+[project.scripts]
+altrux = "altrux:main"
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "ty>=1.5.0",
+]
