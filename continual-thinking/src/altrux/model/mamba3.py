@@ -37,3 +37,48 @@ class GatedMLP(nn.Module):
         """
         y, gate = self.fc1(x).chunk(2, dim=-1)
         return self.fc2(y * F.silu(gate))
+
+
+class Block(nn.Module):
+    def __init__(
+        self,
+        *,
+        mixer: nn.Module,
+        mlp: nn.Module | None = None,
+        d_model: int,
+        eps: float = 1e-5,
+        residual_in_fp32: bool = False,
+    ):
+        super().__init__()
+
+        self.residual_in_fp32 = residual_in_fp32
+
+        self.mixer = mixer
+        self.norm = RMSNorm(d_model=d_model, eps=eps)
+        self.mlp = mlp
+        self.norm2 = RMSNorm(d_model=d_model, eps=eps) if self.mlp is not None else None
+
+    def forward(
+        self,
+        hidden_states: torch.Tensor,
+        residual: torch.Tensor | None = None,
+    ) -> tuple[torch.Tensor, torch.Tensor]:
+        """
+        hidden_states: [..., d_model]
+        residual: [..., d_model]
+        """
+        residual = (hidden_states + residual) if residual is not None else hidden_states
+        if self.residual_in_fp32:
+            residual = residual.float()
+        hidden_states = self.mixer(self.norm(residual.to(dtype=self.norm.weight.dtype)))
+
+        if self.mlp is not None:
+            assert self.norm2 is not None, "Norm2 not defined while MLP is"
+            residual = (
+                (hidden_states + residual) if residual is not None else hidden_states
+            )
+            hidden_states = self.mlp(
+                self.norm2(residual.to(dtype=self.norm2.weight.dtype))
+            )
+
+        return (hidden_states, residual)
